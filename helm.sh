@@ -18,7 +18,7 @@ INGRESS_CLASS=""
 NDP_ENV="prod"
 NAMESPACE="ndp-ep"
 RELEASE_NAME=""
-LOGIN_CLIENT_ID="${NDP_LOGIN_CLIENT_ID:-}"
+LOGIN_CLIENT_ID="${NDP_LOGIN_CLIENT_ID:-ndp-ep}"
 NDP_TOKEN_FILE=""
 
 # --------------------------------------------------------------------------
@@ -60,7 +60,7 @@ MISSING=()
 if [[ ${#MISSING[@]} -gt 0 ]]; then
   echo "Error: missing required flags: ${MISSING[*]}"
   echo ""
-  echo "Usage: $0 --config-id <id> --host <host> --storage-class <class> --ingress-class <class> [--public-host <domain>] [--env test] [--namespace <ns>] [--release-name <name>] [--ndp-token-file <path>] [--login-client-id <id>]"
+  echo "Usage: helm.sh --config-id <id> --host <host> --storage-class <class> --ingress-class <class> [--public-host <domain>] [--env test] [--namespace <ns>] [--release-name <name>] [--ndp-token-file <path>] [--login-client-id <id>]"
   exit 1
 fi
 
@@ -90,15 +90,14 @@ fi
 # device code never go on a command line (other users could read them with
 # `ps`): curl reads them from files in a private directory, removed on exit.
 
-# ---- Identity provider and login client, per --env -----------------------
-# The client must be a public client of the realm with "OAuth 2.0 Device
-# Authorization Grant" enabled. The production IdP has none yet, so on prod
-# there is no sign-in (and the Federation is asked without a token) unless
-# --login-client-id (or NDP_LOGIN_CLIENT_ID) names one. Once prod has a client,
-# set it here and prod signs in too.
+# ---- Identity provider, per --env ----------------------------------------
+# The login client (LOGIN_CLIENT_ID: "ndp-ep" unless --login-client-id or
+# NDP_LOGIN_CLIENT_ID names another) must be a public client of the realm with
+# "OAuth 2.0 Device Authorization Grant" enabled, on both IdPs below.
+# --login-client-id "" skips the sign-in and asks the Federation without a
+# token.
 if [[ "$NDP_ENV" == "test" ]]; then
   LOGIN_ISSUER="https://idp-test.nationaldataplatform.org/realms/NDP"
-  LOGIN_CLIENT_ID="${LOGIN_CLIENT_ID:-ep-installer-testing}"
 else
   LOGIN_ISSUER="https://idp.nationaldataplatform.org/realms/NDP"
 fi
@@ -230,7 +229,7 @@ fetch_federation_config() {
     200) cat "$AUTH_DIR/config.json" ;;
     401|403)
       if [[ -z "$NDP_TOKEN" ]]; then
-        fail "The Federation answers ${CONFIG_ID} only to an admin of the Endpoint (HTTP ${code}). Pass --ndp-token-file <path>, or --login-client-id <id> to sign in."
+        fail "The Federation answers ${CONFIG_ID} only to an admin of the Endpoint (HTTP ${code}). Pass --ndp-token-file <path>, or leave out --login-client-id \"\" to sign in."
       elif [[ "$code" == "401" ]]; then
         fail "The Federation did not accept your NDP token (HTTP 401). Get a fresh one and try again."
       else
@@ -251,7 +250,7 @@ if [[ -n "$NDP_TOKEN_FILE" ]]; then
 elif [[ -n "$LOGIN_CLIENT_ID" ]]; then
   ndp_login
 else
-  echo "==> No login client for --env ${NDP_ENV}: asking the Federation without a token"
+  echo "==> --login-client-id is empty: asking the Federation without a token"
 fi
 
 # --------------------------------------------------------------------------
@@ -312,12 +311,21 @@ fi
 # --------------------------------------------------------------------------
 # Chart: the published one, or a local checkout (NDP_EP_CHART=./helm)
 # --------------------------------------------------------------------------
+# NDP_EP_CHART_VERSION picks the published chart version. The installer in
+# sci-ndp/NDP-EP sets it to the release this script was fetched from, so the
+# script and the chart it installs always come from the same release. Unset,
+# the newest published chart is installed.
 CHART="${NDP_EP_CHART:-ndp-ep/ndp-ep-helm}"
+CHART_VERSION_ARGS=()
 if [[ -d "$CHART" ]]; then
   helm dep update "$CHART"
 else
   helm repo add ndp-ep https://sci-ndp.github.io/ndp-ep-helm
   helm repo update
+  if [[ -n "${NDP_EP_CHART_VERSION:-}" ]]; then
+    CHART_VERSION_ARGS=(--version "${NDP_EP_CHART_VERSION}")
+    echo "==> Chart ${CHART} version ${NDP_EP_CHART_VERSION}"
+  fi
 fi
 
 # --------------------------------------------------------------------------
@@ -335,4 +343,5 @@ helm upgrade --install "${RELEASE_NAME}" "${CHART}" \
   --set ndp-jupyterhub.enabled="${JHUB_ENABLED}" \
   --set rexec-broker.enabled="${REXEC_ENABLED}" \
   --set rexec-server-deployment-api.enabled="${REXEC_ENABLED}" \
+  ${CHART_VERSION_ARGS[@]+"${CHART_VERSION_ARGS[@]}"} \
   ${DOC_SECRET_ARGS[@]+"${DOC_SECRET_ARGS[@]}"}
