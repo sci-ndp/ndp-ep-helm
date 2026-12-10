@@ -9,6 +9,8 @@ image:
 
 replicaCount: 1
 
+# The control port (5561) is unauthenticated and binds to 127.0.0.1 inside the
+# pod (broker >= 0.0.9); it is deliberately not exposed by any Service.
 command:
   - sh
   - -c
@@ -17,14 +19,12 @@ command:
 ports:
   client: 5559
   server: 5560
-  control: 5561
 
 service:
   external:
     enabled: true
     type: NodePort
     clientNodePort: 30001
-    controlNodePort: 30002
   internal:
     enabled: true
     type: ClusterIP
