@@ -86,7 +86,7 @@ ndp-jupyterhub:
 kafka-kraft:
   enabled: false
 
-# Remote Execution broker — exposes ZMQ client/control ports via NodePort
+# Remote Execution broker — exposes the ZMQ client port via NodePort (control port stays in-pod)
 rexec-broker:
   enabled: false
 
