@@ -33,6 +33,12 @@ spec:
             - configMapRef:
                 name: federation-config
                 optional: true
+          env:
+            - name: REXEC_ROUTING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rexec-routing-key
+                  key: key
           command:
             {{- toYaml .Values.command | nindent 12 }}
           {{- if .Values.resources }}

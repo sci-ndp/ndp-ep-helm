@@ -55,6 +55,12 @@ spec:
               value: {{ default .Release.Namespace .Values.env.brokerNamespace | quote }}
             - name: REXEC_BROKER_PORT
               value: {{ .Values.env.brokerPort | quote }}
+            - name: REXEC_ROUTING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rexec-routing-key
+                  key: key
+                  optional: true
             - name: REXEC_BROKER_EXTERNAL_HOST
               value: {{ .Values.global.clusterPublicHost | default .Values.global.clusterHost | quote }}
             - name: REXEC_BROKER_EXTERNAL_PORT
