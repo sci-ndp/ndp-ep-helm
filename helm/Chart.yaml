@@ -2,7 +2,7 @@ apiVersion: v2
 name: ndp-ep-helm
 description: Helm chart for NDP-Endpoint
 type: application
-version: 0.2.2
+version: 0.2.3
 appVersion: "0.1.0"
 dependencies:
   # NDP Endpoint API
@@ -32,12 +32,12 @@ dependencies:
 
   # Remote Execution Broker (ZMQ proxy)
   - name: rexec-broker
-    version: "0.1.1"
+    version: "0.1.2"
     repository: "file://./rexec-broker"
     condition: rexec-broker.enabled
 
   # Remote Execution Server Deployment API
   - name: rexec-server-deployment-api
-    version: "0.1.1"
+    version: "0.1.2"
     repository: "file://./rexec-server-deployment-api"
     condition: rexec-server-deployment-api.enabled
